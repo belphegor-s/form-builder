@@ -1,5 +1,5 @@
-import { useNavigate, useParams } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import { Tabulator } from 'survey-analytics/survey.analytics.tabulator';
 import { Model } from 'survey-core';
 import 'survey-analytics/survey.analytics.css';
@@ -7,49 +7,63 @@ import 'tabulator-tables/dist/css/tabulator.css';
 import 'survey-analytics/survey.analytics.tabulator.css';
 import jsPDF from 'jspdf';
 import { applyPlugin } from 'jspdf-autotable';
-applyPlugin(jsPDF);
 import * as XLSX from 'xlsx';
-import { IoArrowBack } from 'react-icons/io5';
+import { FormMissing, FormPage, Notice } from './Page';
+import { getForm, getResponses, plural } from './store';
+
+applyPlugin(jsPDF);
+
+const ResponseTable = ({ form, responses }) => {
+  const container = useRef(null);
+
+  useEffect(() => {
+    const element = container.current;
+    const table = new Tabulator(new Model(form.form_data), responses, { jspdf: jsPDF, xlsx: XLSX });
+    table.render(element);
+    return () => {
+      element.innerHTML = '';
+    };
+  }, [form, responses]);
+
+  return <div ref={container} className="overflow-x-auto rounded-lg bg-white p-4" />;
+};
 
 const AnalyticsPage = () => {
   const { id } = useParams();
-  const [survey, setSurvey] = useState();
-  const [surveyDataTable, setSurveyDataTable] = useState();
-  const forms = JSON.parse(localStorage.getItem('survey_forms') || '{}');
-  const results = JSON.parse(localStorage.getItem('survey_results') || '{}');
-  const navigate = useNavigate();
+  const form = useMemo(() => getForm(id), [id]);
+  const responses = useMemo(() => getResponses(id), [id]);
 
-  const form = forms[id]?.form_data;
-  const data = results[id] || [];
+  if (!form) return <FormMissing />;
 
-  if (!survey) {
-    const survey = new Model(form);
-    setSurvey(survey);
+  const fillIn = (
+    <Link to={`/forms/${id}`} className="btn btn-main">
+      Fill in
+    </Link>
+  );
+
+  if (!responses.length) {
+    return (
+      <Notice title="No responses yet" action={fillIn}>
+        Fill in “{form.name}” and the answers will show up here.
+      </Notice>
+    );
   }
-
-  if (!surveyDataTable && !!survey) {
-    const surveyDataTable = new Tabulator(survey, data, { jspdf: jsPDF, xlsx: XLSX });
-    setSurveyDataTable(surveyDataTable);
-  }
-
-  useEffect(() => {
-    surveyDataTable?.render('surveyDataTable');
-    return () => {
-      const surveyDataTableEl = document.getElementById('surveyDataTable');
-      if (surveyDataTableEl) {
-        surveyDataTableEl.innerHTML = '';
-      }
-    };
-  }, [surveyDataTable]);
 
   return (
-    <div className="p-6">
-      <button onClick={() => navigate('/forms')} className="flex items-center gap-2 mb-4 px-4 py-2 bg-slate-600 text-white rounded-md cursor-pointer">
-        <IoArrowBack />
-        Back
-      </button>
-      <div id="surveyDataTable" />
-    </div>
+    <FormPage
+      title={form.name}
+      detail={plural(responses.length, 'response')}
+      actions={
+        <>
+          <Link to={`/forms/edit/${id}`} className="btn btn-quiet">
+            Edit form
+          </Link>
+          {fillIn}
+        </>
+      }
+    >
+      <ResponseTable form={form} responses={responses} />
+    </FormPage>
   );
 };
 

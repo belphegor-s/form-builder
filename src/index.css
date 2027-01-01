@@ -1,5 +1,16 @@
 @import 'tailwindcss';
 
+@theme {
+  --font-app: 'Schibsted Grotesk Variable', system-ui, sans-serif;
+  --color-desk: #e6ebef;
+  --color-ink: #16242e;
+  --color-muted: #50616d;
+  --color-rule: #bfcad2;
+  --color-pen: #2340c4;
+  --color-pen-dark: #182e93;
+  --color-stop: #b3261e;
+}
+
 .svc-creator__banner {
   @apply !hidden;
 }
@@ -10,4 +21,74 @@
 
 button {
   cursor: pointer;
+}
+
+/* Everything below is scoped to .app so nothing reaches into the SurveyJS builder. */
+.app {
+  font-family: var(--font-app);
+  color: var(--color-ink);
+}
+
+.app :focus-visible {
+  outline: 2px solid var(--color-pen);
+  outline-offset: 2px;
+}
+
+.app h1:focus-visible {
+  outline: none;
+}
+
+.btn {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 font-semibold whitespace-nowrap transition-colors;
+}
+
+.btn-main {
+  @apply bg-pen text-white hover:bg-pen-dark;
+}
+
+.btn-quiet {
+  @apply border border-rule bg-white text-ink hover:border-ink;
+}
+
+.btn-stop {
+  @apply bg-stop text-white hover:bg-[#8c1d17];
+}
+
+.btn:disabled {
+  @apply cursor-not-allowed border-rule bg-transparent text-muted;
+}
+
+.text-action {
+  @apply inline-flex min-h-11 items-center font-semibold text-pen underline decoration-rule decoration-2 underline-offset-4 hover:decoration-pen;
+}
+
+.sheet {
+  filter: drop-shadow(0 1px 1px rgb(22 36 46 / 0.18)) drop-shadow(0 6px 10px rgb(22 36 46 / 0.1));
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+a:hover > .sheet,
+a:focus-visible > .sheet {
+  transform: translateY(-4px) rotate(-0.6deg);
+}
+
+dialog::backdrop {
+  background: rgb(22 36 46 / 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    transition: none;
+  }
+
+  a:hover > .sheet,
+  a:focus-visible > .sheet {
+    transform: none;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }

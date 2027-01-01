@@ -1,56 +1,86 @@
-import { useCallback, useEffect, useState } from 'react';
-import toast from 'react-hot-toast';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'react-hot-toast';
+import { Link, useParams } from 'react-router-dom';
 import { Model } from 'survey-core';
 import 'survey-core/survey-core.css';
 import { Survey } from 'survey-react-ui';
-import { IoArrowBack } from 'react-icons/io5';
+import { FormMissing, FormPage, Notice } from './Page';
+import { addResponse, getForm, getQuestions } from './store';
+
+const FillIn = ({ id, form }) => {
+  const [round, setRound] = useState(0);
+  const [done, setDone] = useState(false);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a new round needs a fresh, empty form
+  const survey = useMemo(() => new Model(form.form_data), [form, round]);
+
+  useEffect(() => {
+    const onComplete = (sender) => {
+      try {
+        addResponse(id, sender.data);
+        setDone(true);
+      } catch {
+        toast.error('Couldn’t save your response. This browser’s storage is full.');
+      }
+    };
+    survey.onComplete.add(onComplete);
+    return () => survey.onComplete.remove(onComplete);
+  }, [survey, id]);
+
+  const again = () => {
+    setDone(false);
+    setRound(round + 1);
+    window.scrollTo(0, 0);
+  };
+
+  return (
+    <FormPage
+      title={form.name}
+      ownTitle={!!form.form_data.title && !done}
+      detail={done ? 'Your response is saved.' : null}
+      actions={
+        done ? (
+          <>
+            <button type="button" onClick={again} className="btn btn-quiet">
+              Fill in again
+            </button>
+            <Link to={`/analytics/${id}`} className="btn btn-main">
+              See responses
+            </Link>
+          </>
+        ) : (
+          <Link to={`/forms/edit/${id}`} className="btn btn-quiet">
+            Edit form
+          </Link>
+        )
+      }
+    >
+      <div className="overflow-hidden rounded-lg">
+        <Survey model={survey} />
+      </div>
+    </FormPage>
+  );
+};
 
 const SurveyPage = () => {
   const { id } = useParams();
-  const [formJson, setFormJson] = useState(null);
-  const navigate = useNavigate();
+  const form = useMemo(() => getForm(id), [id]);
 
-  useEffect(() => {
-    const all = JSON.parse(localStorage.getItem('survey_forms') || '{}');
-    const selected = all[id];
-    if (selected) {
-      setFormJson(selected?.form_data ?? {});
-    }
-  }, [id]);
-
-  const alertResults = useCallback((survey) => {
-    const results = survey.data;
-    const existing = JSON.parse(localStorage.getItem('survey_results') || '{}');
-
-    const updated = {
-      ...existing,
-      [id]: [...(existing[id] || []), results],
-    };
-
-    localStorage.setItem('survey_results', JSON.stringify(updated));
-    toast.success('Survey results saved successfully!');
-  }, []);
-
-  if (!formJson) {
-    return <div className="p-6">Form not found.</div>;
+  if (!form) return <FormMissing />;
+  if (!getQuestions(form.form_data).length) {
+    return (
+      <Notice
+        title="No questions yet"
+        action={
+          <Link to={`/forms/edit/${id}`} className="btn btn-main">
+            Add questions
+          </Link>
+        }
+      >
+        “{form.name}” needs at least one question before anyone can fill it in.
+      </Notice>
+    );
   }
-
-  const survey = new Model(formJson);
-
-  survey.onComplete.add(alertResults);
-
-  return (
-    <div className="min-h-screen p-4 bg-gray-100">
-      <button onClick={() => navigate('/forms')} className="flex items-center gap-2 px-4 py-2 bg-slate-600 text-white rounded-md cursor-pointer">
-        <IoArrowBack />
-        Back
-      </button>
-      <div className="max-w-3xl mx-auto bg-white p-6 rounded-lg shadow-md mt-4">
-        <Survey model={survey} />
-      </div>
-    </div>
-  );
+  return <FillIn key={id} id={id} form={form} />;
 };
 
 export default SurveyPage;
